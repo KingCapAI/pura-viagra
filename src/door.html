@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light"><meta name="theme-color" content="#092e31"><meta name="referrer" content="no-referrer"><title>Private trip</title>
+<style>:root{color-scheme:only light}*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:#092e31;margin:0;display:grid;min-height:100svh;place-items:center;padding:20px;color:#082f30}main{background:#fffdf4;border-radius:22px;padding:28px;width:min(415px,100%)}input,button{border:1.5px solid #082f30;border-radius:11px;background:white;color:inherit;font:inherit;width:100%;padding:13px;margin-top:8px}button{font-weight:750;background:#ffc43c;cursor:pointer;box-shadow:0 3px #082f30}h1{margin:10px 0;font-size:1.8rem;letter-spacing:-1px}label{font-weight:650}p{margin:10px 0 20px}img{border-radius:21px}#error{color:#953a0d;display:block;margin:15px 0 0}small{display:block;margin-top:22px}</style>
+</head><body><main><img alt="" src="/app-192.png" width="80" height="80"><h1>Private crew access</h1>
+<p id="intro">Open the personal link your organizer sent you, or paste it below.</p>
+<form><label>Guest link or organizer key<input type="password" required name="code" id="code" autocomplete="off" spellcheck="false"></label>
+<button>Join the trip</button><span id="error" role="alert"></span></form><small>This pass is yours. Keep it out of the group chat.</small></main>
+<script>
+const field=document.querySelector('input'),form=document.querySelector('form')
+if(location.hash.startsWith('#join=')){
+ field.value=location.hash.slice(6);history.replaceState(null,'','/enter')
+ document.querySelector('#intro').textContent='Your personal pass is ready. Tap below to join.'
+}
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const b=document.querySelector('button');b.disabled=true
+ try{
+ const r=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/json','X-Trip':'1'},body:JSON.stringify({code:field.value.trim().split('#join=').pop()})})
+ if(!r.ok)throw Error('This pass didn’t work. Ask the organizer for a new one.')
+ try{localStorage.removeItem('crew-demo-itinerary')}catch{}
+ location.replace('/')
+ }catch(e){document.querySelector('#error').textContent=e.message;b.disabled=false}
+}
+</script></body></html>

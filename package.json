@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node compile.mjs && node scripts/validate-artifact.mjs",
     "start": "node host.mjs",
-    "test": "node test.mjs && node test-host.mjs && node test-media.mjs && node test-share.mjs",
+    "test": "node test.mjs && node test-host.mjs && node test-media.mjs && node test-share.mjs && node test-profile.mjs",
     "preview": "node local.mjs"
   }
 }

@@ -7,7 +7,7 @@ import {randomBytes,randomUUID,createHash,timingSafeEqual} from 'node:crypto'
 import {mkdirSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import worker from './worker/index.js'
+import worker,{configureTrip,codeVersion} from './worker/index.js'
 
 const token=()=>randomBytes(32).toString('base64url')
 const hash=t=>createHash('sha256').update(t).digest('hex')
@@ -26,7 +26,7 @@ function storage(db){
  delete:key=>{for(const k of [key].flat())db.prepare('DELETE FROM images WHERE id=?').run(k)}
  }}
 }
-export function makeHost({dir,secret,origin,linkJoin=false}){
+export function makeHost({dir,secret,origin,linkJoin=false,crew='',importHash=''}){
  if(typeof secret!=='string'||secret.length<32)throw Error('Set ORGANIZER_KEY to a long random value.')
  if(!/^https:\/\//.test(origin)||new URL(origin).origin!==origin)throw Error('Set PUBLIC_ORIGIN to your HTTPS origin without a trailing slash.')
  mkdirSync(dir,{recursive:true,mode:0o700})
@@ -37,6 +37,13 @@ export function makeHost({dir,secret,origin,linkJoin=false}){
  }
  db.exec("CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY, body BLOB NOT NULL); CREATE TABLE IF NOT EXISTS passes(id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT UNIQUE, used INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,uid TEXT NOT NULL,expires INTEGER NOT NULL);")
  const env=storage(db)
+ if(crew&&!/^[a-zA-Z0-9_-]{32,80}$/.test(crew))throw Error('Invalid crew link configuration')
+ if(importHash&&(!crew||!linkJoin||!/^[a-f0-9]{64}$/.test(importHash)))throw Error('Private trip requires a crew link')
+ const loadProfile=payload=>configureTrip(JSON.parse(payload),hash(codeVersion+payload).slice(0,16))
+ const saved=db.prepare("SELECT data FROM settings WHERE id='profile'").get()
+ if(saved)loadProfile(saved.data)
+ if(saved&&!crew)throw Error('A crew link is required for private trip data')
+ let ready=!!saved||!importHash
  const ctx={waitUntil:p=>Promise.resolve(p).catch(()=>console.warn('A background action could not complete.'))}
  const setCookie=(v,lifetime=7776000)=>({'Set-Cookie':'__Host-ride='+v+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+lifetime})
  const prior=db.prepare("SELECT data FROM settings WHERE id='hostHash'").get()
@@ -53,7 +60,29 @@ export function makeHost({dir,secret,origin,linkJoin=false}){
  const uid=db.prepare('SELECT uid FROM sessions WHERE digest=? AND expires>?').get(digest,Date.now())?.uid
  const gate=()=>new Response(door,{headers:{'content-type':'text/html;charset=utf-8','x-ride-gate':'1'}})
  if(path==='/health')return reply({ok:true})
- if(path==='/enter'||path==='/signin-with-chatgpt')return gate()
+ if(path==='/initialize'&&post&&importHash&&!ready){
+  if(!timingSafeEqual(Buffer.from(hash(req.headers.get('x-import-key')||'')),Buffer.from(importHash)))return denied()
+  const {profile,trip}=await req.json()
+  if(ready||db.prepare('SELECT 1 FROM trip WHERE id=1').get())return reply({error:'Already initialized'},409)
+  if(!trip?.events?.length||trip.members?.length!==0||trip.posts?.length!==0||!Array.isArray(trip.notices))return reply({error:'Invalid starting state'},400)
+  const payload=JSON.stringify(profile)
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   db.prepare("INSERT INTO settings(id,data) VALUES('profile',?)").run(payload)
+   db.prepare('INSERT INTO trip(id,revision,data) VALUES(1,1,?)').run(JSON.stringify(trip))
+   loadProfile(payload)
+   db.exec('COMMIT')
+   ready=true
+   return reply({ok:true,events:trip.events.length})
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
+ if(!ready)return reply({error:'Waiting for trip setup.'},503)
+ if(path==='/enter')return gate()
+ if(crew&&path==='/admit'&&post){
+  const {invite}=await req.json()
+  if(typeof invite!=='string'||!timingSafeEqual(Buffer.from(hash(invite)),Buffer.from(hash(crew))))return denied()
+  return reply({ok:true},200,{'Set-Cookie':'__Host-crew='+crew+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=7776000'})
+ }
  if(path==='/session'&&post){
  const {code}=await req.json()
  if(typeof code!=='string'||code.length>1024)return denied()
@@ -73,6 +102,8 @@ export function makeHost({dir,secret,origin,linkJoin=false}){
  return reply({ok:true},200,{...setCookie('',0),'Clear-Site-Data':'"cache", "storage"'})
  }
  const appIcon=/^\/app-(180|192|512)\.png$/.test(path)
+ const invited=crew&&req.headers.get('cookie')?.split(/;\s*/).includes('__Host-crew='+crew)
+ if(crew&&!uid&&!invited&&path!=='/sw.js')return path==='/'?gate():denied()
  if(!uid&&!appIcon&&!linkJoin)return path==='/'?gate():denied()
  if(path==='/access'){
  if(uid!=='organizer')return reply({error:'Organizer only.'},403)
@@ -102,7 +133,7 @@ export function makeHost({dir,secret,origin,linkJoin=false}){
  headers.delete('oai-authenticated-user-email')
  headers.delete('oai-authenticated-user-id')
  if(uid)headers.set('oai-authenticated-user-id',uid)
- else if(linkJoin)return worker.fetch(new Request(req,{headers}),{...env,standalone:false},ctx)
+ else if(linkJoin)return worker.fetch(new Request(req,{headers}),{...env,standalone:false,launchURL:invited?'/#crew='+crew:'/'},ctx)
  const guestName=uid?db.prepare('SELECT name FROM passes WHERE id=?').get(uid)?.name:''
  return worker.fetch(new Request(req,{headers}),{...env,guestName},ctx)
  }
@@ -112,7 +143,7 @@ export function makeHost({dir,secret,origin,linkJoin=false}){
  }}
 }
 export function serve({dir,secret,origin,port,linkJoin=false}){
- const h=makeHost({dir,secret,origin,linkJoin})
+ const h=makeHost({dir,secret,origin,linkJoin,crew:process.env.CREW_LINK,importHash:process.env.TRIP_IMPORT_HASH})
  const server=createServer(async(req,res)=>{
  try{
  const chunks=[];let size=0
@@ -129,7 +160,7 @@ export function serve({dir,secret,origin,port,linkJoin=false}){
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  process.umask(0o077)
  if(process.getuid?.()===0){process.setgroups([]);process.setgid('node');process.setuid('node')}
- if(process.env.RAILWAY_PROJECT_ID && process.env.RAILWAY_VOLUME_MOUNT_PATH!=='/data')throw Error('Mount the persistent Railway volume at /data before starting.')
+ if(process.env.RAILWAY_PROJECT_ID && process.env.PREVIEW_MODE!=='1' && process.env.RAILWAY_VOLUME_MOUNT_PATH!=='/data')throw Error('Mount the persistent Railway volume at /data before starting.')
  const publicURL=process.env.PUBLIC_ORIGIN||(process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'')
  serve({dir:process.env.DATA_DIR||'./data',secret:process.env.ORGANIZER_KEY,origin:publicURL,linkJoin:process.env.JOIN_MODE==='link',port:Number(process.env.PORT||8080)})
 }

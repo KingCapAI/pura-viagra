@@ -8,7 +8,18 @@
 <button>Join the trip</button><span id="error" role="alert"></span></form><small>This pass is yours. Keep it out of the group chat.</small></main>
 <script>
 const field=document.querySelector('input'),form=document.querySelector('form')
-if(location.hash.startsWith('#join=')){
+if(location.hash.startsWith('#crew=')){
+ form.hidden=true
+ const intro=document.querySelector('#intro')
+ const invite=location.hash.slice(6)
+ intro.textContent='Opening your trip…'
+ if(sessionStorage.getItem('opening-crew')==='yes'){
+  sessionStorage.removeItem('opening-crew')
+  intro.textContent='Allow cookies in this browser, then reopen the crew link.'
+ }else fetch('/admit',{method:'POST',headers:{'Content-Type':'application/json','X-Trip':'1'},body:JSON.stringify({invite})})
+ .then(r=>{if(!r.ok)throw Error();sessionStorage.setItem('opening-crew','yes');location.reload()})
+ .catch(()=>{intro.textContent='Check your connection and reopen the original crew link.'})
+}else if(location.hash.startsWith('#join=')){
  field.value=location.hash.slice(6);history.replaceState(null,'','/enter')
  document.querySelector('#intro').textContent='Your personal pass is ready. Tap below to join.'
 }

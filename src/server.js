@@ -29,11 +29,11 @@ async function push(db,origin,only){
 }
 async function handle(req,env,ctx){
  const url=new URL(req.url),path=url.pathname,account=req.headers.get('oai-authenticated-user-id')
- if(path==='/')return mime(html,'text/html; charset=utf-8')
- if(path==='/release')return json({release})
+ if(path==='/')return mime(tripHtml||html,'text/html; charset=utf-8')
+ if(path==='/release')return json({release:tripRelease||release})
  if(path==='/sw.js')return mime(sw,'application/javascript')
  if(Object.hasOwn(images,path))return new Response(Uint8Array.from(atob(images[path]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'private,max-age=86400'}})
- if(path==='/manifest.webmanifest')return mime(JSON.stringify({id:'/',name:'Pura Viagra',short_name:'Pura Viagra',description:'Plans, alerts and straight bets for the UTC−6 crew.',scope:'/',start_url:'/',display:'standalone',background_color:'#f8f7ef',theme_color:'#082f30',icons:[192,512].map(n=>({src:'/app-'+n+'.png',sizes:n+'x'+n,type:'image/png'})),shortcuts:[{name:'Schedule',url:'/#schedule'},{name:'Announcements',url:'/#alerts'}]}),'application/manifest+json')
+ if(path==='/manifest.webmanifest')return mime(JSON.stringify({id:'/',name:'Pura Viagra',short_name:'Pura Viagra',description:'Plans, alerts and straight bets for the crew.',scope:'/',start_url:env.launchURL||'/',display:'standalone',background_color:'#f8f7ef',theme_color:'#082f30',icons:[192,512].map(n=>({src:'/app-'+n+'.png',sizes:n+'x'+n,type:'image/png'})),shortcuts:[{name:'Schedule',url:'/#schedule'},{name:'Announcements',url:'/#alerts'}]}),'application/manifest+json')
  const db=env.DB
  let uid=account
  if(!uid&&!env.standalone){
@@ -99,7 +99,7 @@ async function handle(req,env,ctx){
  m={id:crypto.randomUUID(),uid,host,beers:0}
  s.members.push(m)
  }
- if(!m.host&&!env.standalone&&playerNameInput(a.name).toLowerCase()==='captain')throw Error('Captain is reserved for the organizer. Choose another nickname or use Organizer sign-in.')
+ if(!m.host&&!env.standalone&&playerNameInput(a.name).toLowerCase()===reservedName)throw Error('That name is reserved for the organizer. Choose another nickname or use Organizer sign-in.')
  setMemberName(s,m,a.name)
  }else if(a?.type==='join'){
  insist(playerNameInput(a.name).toLowerCase()===m.name.toLowerCase(),'This account already joined. Reload to continue.')
@@ -114,7 +114,7 @@ async function handle(req,env,ctx){
  insist(draft.index===draft.files.length,'Wait for all uploads to finish.')
  a.attachments=draft.files
  }
- if(write&&a.type==='name'&&!m.host&&!env.standalone&&playerNameInput(a.name).toLowerCase()==='captain')throw Error('That name is reserved for the organizer.')
+ if(write&&a.type==='name'&&!m.host&&!env.standalone&&playerNameInput(a.name).toLowerCase()===reservedName)throw Error('That name is reserved for the organizer.')
  if(write&&a.type!=='join')change(s,m.id,a)
  const data=JSON.stringify(s)
  insist(encode(data).length<1800000,'Trip storage is full. Remove some old posts.')

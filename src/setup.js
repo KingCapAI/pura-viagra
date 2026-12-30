@@ -29,10 +29,10 @@ function installPanel(){
  step(plus,'Add to Home Screen','Scroll down the Share menu and tap <b>Add to Home Screen</b>.')+
  step('<span class="add-label">Add</span>','Save it as an app','Keep <b>Open as Web App</b> on if shown, then tap <b>Add</b>.')
  const registered=state&&!state.needsName
- const finish=`<div class="pv-finish"><span class="logo" aria-hidden="true"></span><div><strong>Open Pura Viagra</strong><p>Tap the sunset icon on your Home Screen${registered?' to return to the trip.':', then enter your name once to save your profile on this phone.'}</p></div></div>`
+ const finish=`<div class="pv-finish"><span class="logo" aria-hidden="true"></span><div><strong>Open Pura Viagra</strong><p>Tap the ${esc(theme.icon)} on your Home Screen${registered?' to return to the trip.':', then enter your name once to save your profile on this phone.'}</p></div></div>`
  if(installDone)return `<section class="pv-setup"><h2>One last step</h2>${finish}</section>`
  return `<section class="pv-setup" aria-labelledby="setup-title">
- <div class="pv-eyebrow">Crew trip</div>
+ <div class="pv-eyebrow">${esc(theme.party)}</div>
  <h2 id="setup-title">Add to Home Screen</h2>
  <p>${registered?'Save the trip to your phone.':'Install the app to join the crew.'}</p>
  <div class="pv-platform" role="group" aria-label="Choose your phone and browser">${choices.map(([id,os,browser])=>`<button type="button" data-act="setup:${id}" aria-pressed="${target===id}">${os}<span>${browser}</span></button>`).join('')}</div>
@@ -48,8 +48,8 @@ function refreshGuide(){
 }
 async function setupAction(name){
  if(name==='copy'){
- try{await navigator.clipboard.writeText(location.origin+'/');toast('Trip link copied')}
- catch{window.prompt('Copy this trip link',location.origin+'/')}
+ try{await navigator.clipboard.writeText(location.origin+'/'+(location.hash.startsWith('#crew=')?location.hash:''));toast('Trip link copied')}
+ catch{window.prompt('Copy this trip link',location.origin+'/'+(location.hash.startsWith('#crew=')?location.hash:''))}
  return
  }
  if(name==='prompt'){

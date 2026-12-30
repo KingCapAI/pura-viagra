@@ -2,8 +2,17 @@ const chunkBytes=3*1024*1024, maxFiles=12, maxFileBytes=60*1024*1024, maxPostByt
 const videoTypes=['video/mp4','video/quicktime','video/webm']
 const days=['Thursday','Friday','Saturday','Sunday','Monday']
 
-const signupURL='https://example.org/activities'
-const lockTime=Date.parse('2035-06-04T00:00:00-07:00')
+const theme={month:'2035-06',destination:'Sunset Bay',zone:'UTC−6',country:'',party:'Crew trip',icon:'sunset icon',book:'Crew',deadline:'Sun, Jun 3 at 11:59 PM PT',activity:'Trail walk or kayak race'}
+const monthName=(format='short')=>new Date(theme.month+'-14T12:00:00Z').toLocaleString('en-US',{month:format,timeZone:'UTC'})
+function setTheme(t){
+ Object.assign(theme,t)
+ signupURL=t.signupURL
+ lockTime=t.lockTime
+ lastMatch=Date.parse(t.month+'-18T23:59:00-06:00')
+ lines.splice(0,lines.length,...t.lines)
+}
+let signupURL='https://example.org/activities'
+let lockTime=Date.parse('2035-06-04T00:00:00-07:00')
 const plan=[
  [14,'','Plane','Arrival day','Sunset Bay','Share your arrival plans with the group.','','Travel day','info'],
  [15,'','House','Meet the crew','Clubhouse','Drop bags at the front desk.','','Time TBD','info'],
@@ -94,11 +103,11 @@ function change(s,me,a){
  const e={id:old?.id||id,day:a.day,time:a.time,icon:old?.icon||'CalendarDays',title:clean(a.title,60),place:clean(a.place,100),note:clean(a.note,450,true),end:a.end||'',label:clean(a.label,35,true),kind:old?.kind||(['info','free','paddle','trail','group','dinner','ride'].includes(a.kind)?a.kind:'group'),draft:a.draft===true}
  if(old&&old.day===e.day&&old.time===e.time)e.replies=old.replies||{}
  s.events=s.events.filter(x=>x!==old);s.events.push(e)
- if(a.alert===true)s.notices.unshift({id:'n'+id,when,text:'Plan update · '+e.title+' on Jun '+e.day+(e.time?' at '+e.time:'')+' (UTC−6)'+(e.draft?' · tentative':'')+'. Meet at '+e.place+'.',event:e.id})
+ if(a.alert===true)s.notices.unshift({id:'n'+id,when,text:'Plan update · '+e.title+' on '+monthName()+' '+e.day+(e.time?' at '+e.time:'')+' ('+theme.zone+')'+(e.draft?' · tentative':'')+'. Meet at '+e.place+'.',event:e.id})
  break}
  case 'removeEvent':{
  admin();const old=s.events.find(x=>x.id===a.id);insist(old,'Plan already removed.')
- s.events=s.events.filter(x=>x.id!==a.id);if(!old.draft)s.notices.unshift({id,when,text:'Canceled · '+old.title+' on Jun '+old.day+(old.time?' at '+old.time:'')+' (UTC−6).'});break}
+ s.events=s.events.filter(x=>x.id!==a.id);if(!old.draft)s.notices.unshift({id,when,text:'Canceled · '+old.title+' on '+monthName()+' '+old.day+(old.time?' at '+old.time:'')+' ('+theme.zone+').'});break}
  case 'post':{
  const {kind}=a;insist(['photo','beer','storytime','moment'].includes(kind))
  const photo=kind==='photo'||kind==='beer',items=a.attachments||[]
@@ -135,7 +144,7 @@ const lines=[
 const opposite=side=>({yes:'no',no:'yes',over:'under',under:'over'})[side]
 const possibleResults=b=>b.line==null?['yes','no','void']:['over','under','push','void']
 // Stake values are always integer US cents. No deposit or payment is processed.
-const lastMatch=Date.parse('2035-06-18T23:59:00-06:00')
+let lastMatch=Date.parse('2035-06-18T23:59:00-06:00')
 function parseStake(value){
  const match=/^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(String(value??'').trim())
  insist(match,'Use a positive USD amount with up to two decimal places.')
@@ -207,9 +216,9 @@ function bookAction(s,me,a,admin,id,now){
  const line=isTotal?Number(a.line):undefined
  if(isTotal)insist(/^[1-9]\d{0,4}$/.test(String(a.line))&&Number.isInteger(line),'Enter a whole number from 1 to 99,999.')
  else insist(a.line==null||a.line==='','Select Over or Under to set a line.')
- insist(typeof a.deadline==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(a.deadline),'Choose a cutoff in UTC−6.')
+ insist(typeof a.deadline==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(a.deadline),'Choose a cutoff in '+theme.zone+'.')
  const until=Date.parse(a.deadline+':00-06:00')
- insist(Number.isFinite(until)&&until>now&&until<=lastMatch&&new Date(until-21600000).toISOString().slice(0,16)===a.deadline,'Choose a future time through Jun 18 in UTC−6.')
+ insist(Number.isFinite(until)&&until>now&&until<=lastMatch&&new Date(until-21600000).toISOString().slice(0,16)===a.deadline,'Choose a future time through '+monthName()+' 18 in '+theme.zone+'.')
  insist(!bets.some(b=>b.maker===me&&b.question===question&&b.line===line&&b.cents===cents&&b.side===a.side&&betStatus(b,now)==='Open'),'You already have this offer on the board.')
  bets.unshift({id,maker:me,question,line,side:a.side,cents,until,created:now,reports:[]})
  }else{

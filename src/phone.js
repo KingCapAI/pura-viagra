@@ -9,7 +9,7 @@ function installGuide(){
  <p>Keep this icon for the trip. Updates load automatically when you reopen the app online.</p>${btn('notify',icon('BellRing')+' Phone alerts','sub')}`)
 }
 function mapLink(place){
- return `<a class="sub route" rel="noreferrer" target="_blank" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(place)}">${icon('MapPin',16)} Open map</a>`
+ return `<a class="sub route" rel="noreferrer" target="_blank" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent([place,theme.country].filter(Boolean).join(', '))}">${icon('MapPin',16)} Open map</a>`
 }
 function guide(){
  const g=state.guide||{}
@@ -17,16 +17,16 @@ function guide(){
  <div class="poll"><h3>Good to know</h3><p>${esc(g.memo)||'No notes yet.'}</p></div>${me().host?btn('editGuide','Edit details','primary'):''}`)
 }
 function nextUp(){
- const next=state.events.filter(e=>e.time&&!e.draft&&new Date('2035-06-'+e.day+'T'+e.time+':00-06:00').getTime()>=Date.now()-900000).sort((a,b)=>a.day-b.day||a.time.localeCompare(b.time))[0]
+ const next=state.events.filter(e=>e.time&&!e.draft&&new Date(theme.month+'-'+e.day+'T'+e.time+':00-06:00').getTime()>=Date.now()-900000).sort((a,b)=>a.day-b.day||a.time.localeCompare(b.time))[0]
  const notice=state.notices.find(n=>n.when&&!n.read)
  return `<div class="now">${notice?btn('notices',icon('Megaphone')+`<span><b>Crew update</b><span>${esc(notice.text)}</span></span>`+icon('ChevronRight',17),'noticebar'):''}
- ${next?btn('open:'+next.id,icon('Clock')+`<span><b>Up next · Jun ${next.day} · ${time(next.time)}</b><span>${esc(next.title)} · ${esc(next.place)}</span></span>`+icon('ChevronRight',17),'nextbar'):''}</div>`
+ ${next?btn('open:'+next.id,icon('Clock')+`<span><b>Up next · ${monthName()} ${next.day} · ${time(next.time)}</b><span>${esc(next.title)} · ${esc(next.place)}</span></span>`+icon('ChevronRight',17),'nextbar'):''}</div>`
 }
 function detail(e){
  insist(e,'This event is no longer on the schedule.')
  const replies=e.replies||{},yes=state.members.filter(m=>replies[m.id]==='in'),no=state.members.filter(m=>replies[m.id]==='out')
  const vote=(v,t)=>btn('rsvp:'+e.id+':'+(replies[state.me]===v?'clear':v),t,replies[state.me]===v?'on':'')
- modal(e.title,`<p>${days[e.day-14]}, Jun ${e.day} · ${slot(e)}<small>UTC−6 · ${esc(statusOf(e))}</small></p><strong class="flex">${icon('MapPin')} ${esc(e.place)}</strong><p>${esc(e.note)}</p>${!e.draft&&e.time&&!e.place.includes('TBD')?mapLink(e.place):''}
+ modal(e.title,`<p>${days[e.day-14]}, ${monthName()} ${e.day} · ${slot(e)}<small>${esc(theme.zone)} · ${esc(statusOf(e))}</small></p><strong class="flex">${icon('MapPin')} ${esc(e.place)}</strong><p>${esc(e.note)}</p>${!e.draft&&e.time&&!e.place.includes('TBD')?mapLink(e.place):''}
  ${isSignup(e)?signupPanel(e):['free','info'].includes(e.kind)?'':`<div class="poll"><h3>Who’s in?</h3><div class="switch tail">${vote('in','Count me in')}${vote('out','Sitting out')}</div>
  <p>${yes.length} going · ${no.length} out · ${state.members.length-yes.length-no.length} pending</p>
  ${yes.length?`<p><b>In</b> · ${yes.map(m=>esc(m.name)).join(', ')}</p>`:''}
@@ -93,8 +93,8 @@ const slot=e=>e.time?(isSignup(e)&&e.draft?'~':'')+time(e.time)+(e.end?' – '+t
 const statusOf=e=>!e.time&&e.draft?'Tentative':e.draft?e.label||'Tentative':e.kind==='free'?'Optional':e.time?'Confirmed':'Flexible'
 function signupPanel(e){
  const open=Date.now()<lockTime
- const label=e?esc(e.title):'Trail walk or kayak race'
- return `<section class="signup"><div>${icon('CalendarCheck',24)}<div><b>${open?'Choose your excursions':'Excursion signups closed'}</b><small>${open?'Locks Sun, Jun 3 at 11:59 PM PT':'Locked Jun 3 at 11:59 PM PT'}</small><small>${label}</small></div></div><a href="${signupURL}" target="_blank" rel="noreferrer" class="primary route">${open?'Sign up':'View official list'}</a></section>`
+ const label=e?esc(e.title):esc(theme.activity)
+ return `<section class="signup"><div>${icon('CalendarCheck',24)}<div><b>${open?'Choose your excursions':'Excursion signups closed'}</b><small>${open?'Locks':'Locked'} ${esc(theme.deadline)}</small><small>${label}</small></div></div><a href="${esc(signupURL)}" target="_blank" rel="noreferrer" class="primary route">${open?'Sign up':'View official list'}</a></section>`
 }
 function hostHub(){
  const o=state.organizer;insist(o,'Organizer access required.')
@@ -107,7 +107,7 @@ function flightView(){
 }
 function chef(){
  const o=state.organizer
- form('Sunday dinner','menu',`<p>Jun 17 · Tentative. Use this to compare costs before tip. Nothing gets booked or sent.</p><label>Menu<select id="menu" name="menu">${o.menus.map(([t,p],i)=>`<option value="${i}" ${o.menu===i?'selected':''}>${esc(t)} · $${p}</option>`).join('')}</select></label><label>Guests<input name="headcount" id="headcount" type="number" min="1" max="50" value="${o.headcount}" required></label>
+ form('Sunday dinner','menu',`<p>${monthName()} 17 · Tentative. Use this to compare costs before tip. Nothing gets booked or sent.</p><label>Menu<select id="menu" name="menu">${o.menus.map(([t,p],i)=>`<option value="${i}" ${o.menu===i?'selected':''}>${esc(t)} · $${p}</option>`).join('')}</select></label><label>Guests<input name="headcount" id="headcount" type="number" min="1" max="50" value="${o.headcount}" required></label>
  <div id="pricing" class="poll"></div><p>${esc(o.chef)}</p>`,'Save estimate')
  price()
 }

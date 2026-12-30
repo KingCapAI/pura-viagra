@@ -15,12 +15,12 @@ function sportsbook(){
  const active=l.rows.filter(b=>b.taker&&!b.result)
  const list=bookTab==='Board'?[...open,...active]:bookTab==='Mine'?mine:l.rows
  const canPost=!l.closed&&Date.now()<lastMatch
- return `<section class="book-head"><div class="row"><small>CREW SPORTSBOOK &nbsp; / &nbsp; EVEN MONEY</small>${btn('book:rules',icon('CircleHelp',21),'bookhelp','Rules')}</div>
+ return `<section class="book-head"><div class="row"><small>${esc(theme.book.toUpperCase())} SPORTSBOOK &nbsp; / &nbsp; EVEN MONEY</small>${btn('book:rules',icon('CircleHelp',21),'bookhelp','Rules')}</div>
  <div class="row"><h2>${playerName(state.me)}’s book</h2>${canPost?btn('book:new',icon('Plus',18)+' Post a bet','sub'):''}</div>
  <div class="betstats">${[['net',signed(meRow.net),'Net won / lost'],['open',usd(meRow.offered),'Open offers'],['matched',usd(meRow.risk),'Matched risk']].map(([kind,n,t])=>`<div class="stat stat-${kind}"><span>${t}</span><b>${n}</b></div>`).join('')}</div>
  <div class="fineprint">${l.closed?'Final balances · See Settle up':DEMO?'Local practice · Switch players via the avatar. No money moves here.':'USD · One opponent per bet. Pay each other after the trip.'}</div></section>
  <div class="switch booktabs">${[['Board','Board'],['Mine','My bets'],['All','History'],['Settle','Settle up']].map(([v,t])=>btn('book:tab:'+v,t,bookTab===v?'on':'')).join('')}</div>
- ${bookTab==='Settle'?settlement(l):`<div class="row betheading"><h3>${bookTab==='Board'?`<span class="total-open">${open.length} open</span><span class="total-matched">${active.length} matched</span>`:bookTab==='Mine'?meRow.wins+' wins · '+meRow.losses+' losses':'All bets · '+list.length}</h3><small>Times in UTC−6</small></div>
+ ${bookTab==='Settle'?settlement(l):`<div class="row betheading"><h3>${bookTab==='Board'?`<span class="total-open">${open.length} open</span><span class="total-matched">${active.length} matched</span>`:bookTab==='Mine'?meRow.wins+' wins · '+meRow.losses+' losses':'All bets · '+list.length}</h3><small>Times in ${esc(theme.zone)}</small></div>
  <div class="picks">${list.map(ticket).join('')}</div>
  ${!list.length?`<section class="panel betempty"><h3>${l.closed?'The book is closed':bookTab==='Board'?'No open bets':'Nothing here yet'}</h3><p>${l.closed?'Check the payment list under Settle up.':'Post an over/under or yes/no bet and set your stake. Someone else takes the opposite side for the same amount.'}</p>${l.closed?btn('book:tab:Settle','See final balances','primary'):canPost?btn('book:new','Write a bet','primary'):''}</section>`:''}
  ${canPost&&bookTab==='Board'?`<section class="panel ideas"><h3>Trip lines</h3><p>Pick a side, edit the line and set your stake.</p>${lines.map(([q,n],i)=>btn('book:new:'+i,`<span><small>Over / Under · ${n} times</small>${esc(q)}</span>${icon('Plus')}`,'idea')).join('')}</section>`:''}`}`
@@ -50,13 +50,13 @@ function settlement(l){
 }
 function wagerForm(index){
  const sample=lines[index]
- const end=Math.min(Math.max(sample?Date.parse('2035-06-14T00:00:00-06:00'):0,Date.now()+3600000),lastMatch)
+ const end=Math.min(Math.max(sample?Date.parse(theme.month+'-14T00:00:00-06:00'):0,Date.now()+3600000),lastMatch)
  form('Post a straight bet','book',`<input type="hidden" name="op" value="offer">
  <label>What’s the bet?<textarea name="question" required maxlength="220" rows="3" placeholder="What do you think will happen?">${esc(sample?.[0]||'')}</textarea></label>
  <label>Your side<select name="side" id="bet-side"><option value="over">Over</option><option value="under">Under</option><option value="yes" ${sample?'':'selected'}>Yes</option><option value="no">No</option></select></label>
  <div id="line-field" ${sample?'':'hidden'}><label>Over / under line<input type="number" name="line" min="1" max="99999" step="1" inputmode="numeric" value="${sample?.[1]||''}" ${sample?'required':'disabled'}></label><small>Exactly on the line is a push. Neither side pays.</small></div>
  <label>Your stake · USD<input name="amount" required type="text" inputmode="decimal" maxlength="10" placeholder="20.00"></label>
- <label>Match by · UTC−6<input type="datetime-local" name="deadline" required value="${bookTime(end)}" max="${bookTime(lastMatch)}"></label>
+ <label>Match by · ${esc(theme.zone)}<input type="datetime-local" name="deadline" required value="${bookTime(end)}" max="${bookTime(lastMatch)}"></label>
  <p>Choose a cutoff before the outcome is known. If matched, you can win or lose your stake. Only open offers can be withdrawn. No deposit is taken.</p>`,'Post offer')
 }
 function betDialog(op,id){
@@ -69,7 +69,7 @@ function betDialog(op,id){
  }
  insist(b,'Refresh the board.')
  const summary=`<p><b>${esc(b.question)}</b></p><p>${playerName(b.maker)} has ${showSide(b,b.side)} for ${usd(b.cents)}${b.taker?' against '+playerName(b.taker):''}.</p>`
- if(op==='details')return modal('Bet details',summary+`<p>Offer posted ${relative(b.created)}<br>Cutoff ${relative(b.until)}${b.matched?'<br>Matched '+relative(b.matched):''}${b.canceled?'<br>Withdrawn '+relative(b.canceled):''}${b.settled?'<br>Settled '+relative(b.settled)+' · '+outcome(b.result):''}</p>${b.reports.map(r=>`<p>${playerName(r.by)} reported ${outcome(r.value)} · ${relative(r.when)}</p>`).join('')}<small>All times in UTC−6</small>`)
+ if(op==='details')return modal('Bet details',summary+`<p>Offer posted ${relative(b.created)}<br>Cutoff ${relative(b.until)}${b.matched?'<br>Matched '+relative(b.matched):''}${b.canceled?'<br>Withdrawn '+relative(b.canceled):''}${b.settled?'<br>Settled '+relative(b.settled)+' · '+outcome(b.result):''}</p>${b.reports.map(r=>`<p>${playerName(r.by)} reported ${outcome(r.value)} · ${relative(r.when)}</p>`).join('')}<small>All times in ${esc(theme.zone)}</small>`)
  if(op==='cancel')return modal('Withdraw this offer?',summary+btn('commit:cancel:'+id,'Withdraw offer','primary wide'))
  if(op==='take')return modal('Match this bet?',summary+`<p>You’re taking <b>${showSide(b,otherSide(b.side))}</b>. You’ll win or lose ${usd(b.cents)}. You can’t withdraw once matched. No money is collected now.</p>${btn('commit:take:'+id,'Confirm '+usd(b.cents)+' bet','primary wide')}`)
  return modal(op==='rule'?'Decide this dispute':'What happened?',summary+`<p>${b.reports.map(r=>playerName(r.by)+' reported '+outcome(r.value)).join(' · ')}</p><p>${op==='rule'?'Your ruling is final.':'Report what happened, regardless of your side. When both reports agree the result is final. You can change a disputed report.'} ${b.line==null?'':'If the final count is exactly '+b.line+', choose Push. '}Void cancels both stakes.</p><div class="switch">${possibleResults(b).map(v=>btn('commit:'+op+':'+id+':'+v,outcome(v),'sub')).join('')}</div>`)

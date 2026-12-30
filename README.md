@@ -39,6 +39,14 @@ For private access, sign in at /enter with the organizer key and issue personal 
 
 The files in src are distributed source code. The compiler also embeds sample data in local previews. Keep real credentials, invite links, travel details, photos, user databases, exported plans and backups outside the repository. Use the hosted organizer controls for schedule edits and guest data. Review all generated previews before sharing any of them. Maintain private volume backups and test recovery before relying on the app.
 
-The demo uses a fixed five-day calendar and UTC−6. Changing trip dates requires corresponding changes to calendar exports, event validation, countdowns, sample previews, betting deadlines and tests. Review access controls before connecting a public fork to any real data.
+## Releases and private trips
+
+The production service tracks main. The separate preview service tracks staging. Test changes on staging with fictional data before merging to main. Preview storage is disposable. Never copy production secrets or the production volume into preview. Review every production change since the running server can read the trip database.
+
+The public build works with the fictional sample. The hosted profile can set the month for a five-day trip running from the 14th to the 18th at UTC−6. The production server stores the profile, schedule, artwork and guest activity in SQLite on the mounted volume. The browser receives the crew theme and images. Only organizer sessions receive travel notes and planning details.
+
+For a new private volume, use link mode with a random CREW_LINK value and set TRIP_IMPORT_HASH to the SHA-256 digest of a separate, random one-time setup key. POST the JSON profile and initial empty trip to /initialize over HTTPS with the same Origin, X-Trip set to 1, and the original setup key in X-Import-Key. See test-profile.mjs for the sample format. The endpoint refuses a second initialization. Keep both the volume and its backups private. Code releases reuse the saved profile.
+
+With CREW_LINK set, share the invited URL with the crew privately. Opening the base domain alone does not grant access. The URL grants guest access to anyone who has it. The organizer key must remain separate. Use only temporary test content on the preview service.
 
 The bundled Lucide icon license is in src/lucide-LICENSE.txt.

@@ -4,7 +4,7 @@ const icon=(k,w=19)=>`<svg aria-hidden="true" width="${w}" height="${w}" viewBox
 const storeGet=k=>{try{return localStorage.getItem((COMMITTEE?'committee27-':'crew-demo-')+k)}catch{}}
 function save(k,v){try{localStorage.setItem((COMMITTEE?'committee27-':'crew-demo-')+k,v)}catch{}}
 const date=()=>new Date(Date.now()-21600000),tripday=()=>date().toISOString().slice(0,10)
-let tab='Home',day=tripday().startsWith('2035-06-')?Math.min(18,Math.max(14,date().getUTCDate())):15
+let tab='Home',day=tripday().startsWith(theme.month+'-')?Math.min(18,Math.max(14,date().getUTCDate())):15
 let temporary=false,state,raw,db,filter='All',rankTab='Standings',member=storeGet('player')||'m0',busy=false,offline=false,timer,seen=storeGet('seen'),fileData='',lastNotice='',registration
 const user=id=>state.members.find(x=>x.id===id), me=()=>user(state.me)
 const tabs=['Home','Schedule','Feed','Sportsbook','Rankings']
@@ -17,7 +17,7 @@ const relative=t=>!t?'Trip kickoff':new Date(t).toLocaleString('en-US',{timeZone
 function toast(t){clearTimeout(timer);$('toast').textContent=t;$('toast').classList.add('show');timer=setTimeout(()=>$('toast').classList.remove('show'),3600)}
 function modal(title,body){sheet.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('close',icon('X',23),'round','Close')}</div>${body}`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
 function count(){
- const n=(Date.parse('2035-06-14T06:00:00Z')-Date.now())/86400000
+ const n=(Date.parse(theme.month+'-14T06:00:00Z')-Date.now())/86400000
  return n>0?Math.ceil(n)+(n<=1?' day':' days')+' to go':n>-5?'Day '+(1+Math.floor(-n))+' of 5':'Trip recap'
 }
 function nav(){
@@ -28,7 +28,7 @@ function nav(){
 function hero(){
  return `<section class="hero"><div class="mast"><div class="count">${icon('Clock',16)} ${count()}</div>
  <h1><svg viewBox="0 0 600 112" aria-label="Pura Viagra" role="img"><text x="3" y="94" textLength="587" lengthAdjust="spacingAndGlyphs">PURA VIAGRA</text></svg></h1>
- <div class="where"><i class="flag"></i>Sunset Bay <span></span> Jun 14–18, 2035</div></div></section>`
+ <div class="where"><i class="flag"></i>${esc(theme.destination)} <span></span> ${monthName()} 14–18, ${theme.month.slice(0,4)}</div></div></section>`
 }
 function quick(){
  return `<section class="quick">${[['beer','Beer counter','Log a beer'],['post:photo','Photos & videos','Add to the roll'],['post:storytime','Story Time','Write a moment'],['tab:Sportsbook','Sportsbook',state.book?(state.book.closed?'Final balances':state.book.rows.filter(r=>r.status==='Open').length+' open bets'):'View bets']].map(([a,k,v],i)=>btn(a,`${i===2?'<span class="story-icon">'+icon('NotebookPen',32)+'</span>':sticker(i)}<span><strong>${k}</strong><small>${i===0?me().beers+' logged · '+totalBeer()+' total':v}</small></span>${icon(i<3?'Plus':'ChevronRight',18)}`,'quickbtn q'+i)).join('')}</section>`
@@ -37,8 +37,8 @@ function schedule(full=false){
  const events=state.events.filter(e=>e.day===day).sort((a,b)=>(a.time||(a.kind==='dinner'?'23:59':'00:00')).localeCompare(b.time||(b.kind==='dinner'?'23:59':'00:00')))
  return `<section class="panel agenda"><div class="row"><h2>${icon('CalendarDays',24)}${full?'Schedule':'Trip schedule'}</h2>${full?(me().host?btn('event:new',icon('Plus',17)+' Add plan','sub'):''):btn('tab:Schedule','Full schedule '+icon('ChevronRight',16),'link')}</div>
  <div class="trip-tools">${btn('guide',icon('MapPin',16)+' Trip essentials','link')}${!COMMITTEE&&me().host?btn('desk',icon('ClipboardList',16)+' Organizer desk','link'):btn('notices',icon('Bell',16)+' Updates','link')}</div>
- <div class="dates">${days.map((d,i)=>btn('day:'+(14+i),`<small>${d.slice(0,3)}</small><b>${14+i}</b>`,day===14+i?'on':'',d+', Jun '+(14+i))).join('')}</div>
- <div class="row hint"><span>${days[day-14]}, June ${day}</span><small>${''}UTC−6</small></div>
+ <div class="dates">${days.map((d,i)=>btn('day:'+(14+i),`<small>${d.slice(0,3)}</small><b>${14+i}</b>`,day===14+i?'on':'',d+', '+monthName()+' '+(14+i))).join('')}</div>
+ <div class="row hint"><span>${days[day-14]}, ${monthName('long')} ${day}</span><small>${esc(theme.zone)}</small></div>
  ${events.map((e,i)=>btn('open:'+e.id,`<time>${e.time?time(e.time):esc(e.label||'TBD')}</time><span class="spot c${i%6}">${icon(e.icon,21)}</span><span class="desc"><strong>${esc(e.title)}</strong><small>${icon('MapPin',14)} ${esc(e.place)}${e.replies?.[state.me]==='in'?' · Going':''}${e.time||e.draft?' · '+esc(statusOf(e)):''}</small></span>${icon('ChevronRight',18)}`,'activity')).join('')||'<p class="empty">No plans yet. Pool day?</p>'}
  ${full?`<div class="row tail">${btn('ics',icon('Download')+' Save calendar','sub')}${btn('all',icon('ClipboardList')+' All five days','sub')}</div>`:''}</section>`
 }
@@ -189,7 +189,7 @@ const confirmAction=(title,act)=>modal(title,`<p>This can’t be undone.</p><div
 function calendar(){
  const quote=s=>s.replace(/([\\,;])/g,'\\$1').replace(/\r?\n/g,'\\n')
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Scout//Pura Viagra//EN']
- for(const e of state.events.filter(e=>e.time))lines.push('BEGIN:VEVENT','UID:'+e.id+'@scout.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART:'+new Date('2035-06-'+e.day+'T'+e.time+':00-06:00').toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',...(e.end?['DTEND:'+new Date('2035-06-'+e.day+'T'+e.end+':00-06:00').toISOString().replace(/[-:]/g,'').split('.')[0]+'Z']:[]),'STATUS:'+(e.draft?'TENTATIVE':'CONFIRMED'),'SUMMARY:'+(e.draft?'[Draft] ':'')+quote(e.title),'LOCATION:'+quote(e.place),'DESCRIPTION:'+quote(e.note),'END:VEVENT')
+ for(const e of state.events.filter(e=>e.time))lines.push('BEGIN:VEVENT','UID:'+e.id+'@scout.local','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART:'+new Date(theme.month+'-'+e.day+'T'+e.time+':00-06:00').toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',...(e.end?['DTEND:'+new Date(theme.month+'-'+e.day+'T'+e.end+':00-06:00').toISOString().replace(/[-:]/g,'').split('.')[0]+'Z']:[]),'STATUS:'+(e.draft?'TENTATIVE':'CONFIRMED'),'SUMMARY:'+(e.draft?'[Draft] ':'')+quote(e.title),'LOCATION:'+quote(e.place),'DESCRIPTION:'+quote(e.note),'END:VEVENT')
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.concat('END:VCALENDAR','').join('\r\n')],{type:'text/calendar'}));a.download='Crew-Trip.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 async function act(action){
@@ -232,10 +232,10 @@ async function act(action){
  if(x==='reset'){await saveDemo(fresh());save('player','');member='';sheet.close();showLocal();return}
  await update({type:x,id:y});if(x==='removeNotice')alerts();else sheet.close()}
  if(k==='ics')calendar()
- if(k==='all')modal('June 14–18',days.map((d,i)=>`<h3 class="poll">${d}, Jun ${14+i}</h3>`+state.events.filter(e=>e.day===14+i).sort((a,b)=>(a.time||(a.kind==='dinner'?'23:59':'00:00')).localeCompare(b.time||(b.kind==='dinner'?'23:59':'00:00'))).map(e=>`<p>${slot(e)} · ${esc(e.title)}${e.draft?' (tentative)':''}<small>${esc(e.place)}</small></p>`).join('')).join(''))
+ if(k==='all')modal(monthName('long')+' 14–18',days.map((d,i)=>`<h3 class="poll">${d}, ${monthName()} ${14+i}</h3>`+state.events.filter(e=>e.day===14+i).sort((a,b)=>(a.time||(a.kind==='dinner'?'23:59':'00:00')).localeCompare(b.time||(b.kind==='dinner'?'23:59':'00:00'))).map(e=>`<p>${slot(e)} · ${esc(e.title)}${e.draft?' (tentative)':''}<small>${esc(e.place)}</small></p>`).join('')).join(''))
  if(k==='open')detail(e)
  if(k==='delEvent')confirmAction(e.draft?'Remove this draft?':'Cancel and alert the crew?','removeEvent:'+x)
- if(k==='event')form(e?'Edit plan':'Add plan','event',`<input type="hidden" name="id" value="${e?.id||''}">${field('Activity','title',60,e?.title)}<div class="two"><label>June<select name="day">${days.map((d,i)=>`<option value="${14+i}" ${14+i===(e?.day||day)?'selected':''}>${d.slice(0,3)} ${14+i}</option>`).join('')}</select></label><label>Start<input name="time" type="time" value="${e?.time??'12:00'}"></label></div><input type="hidden" name="kind" value="${e?.kind||'group'}"><label>End (optional)<input type="time" name="end" value="${e?.end||''}"></label><label class="flex"><input name="draft" type="checkbox" ${e?.draft?'checked':''}>Tentative</label><label>Status or time if unknown<input name="label" maxlength="35" value="${esc(e?.label||'')}"></label>${field('Meeting point','place',100,e?.place)}${field('Notes','note',450,e?.note,true)}<label class="flex"><input name="alert" type="checkbox" checked>Post an announcement about this plan</label><small>Changing the time resets RSVPs.</small>`,'Save plan')
+ if(k==='event')form(e?'Edit plan':'Add plan','event',`<input type="hidden" name="id" value="${e?.id||''}">${field('Activity','title',60,e?.title)}<div class="two"><label>${monthName('long')}<select name="day">${days.map((d,i)=>`<option value="${14+i}" ${14+i===(e?.day||day)?'selected':''}>${d.slice(0,3)} ${14+i}</option>`).join('')}</select></label><label>Start<input name="time" type="time" value="${e?.time??'12:00'}"></label></div><input type="hidden" name="kind" value="${e?.kind||'group'}"><label>End (optional)<input type="time" name="end" value="${e?.end||''}"></label><label class="flex"><input name="draft" type="checkbox" ${e?.draft?'checked':''}>Tentative</label><label>Status or time if unknown<input name="label" maxlength="35" value="${esc(e?.label||'')}"></label>${field('Meeting point','place',100,e?.place)}${field('Notes','note',450,e?.note,true)}<label class="flex"><input name="alert" type="checkbox" checked>Post an announcement about this plan</label><small>Changing the time resets RSVPs.</small>`,'Save plan')
 }
 
 function error(e){const msg=e.message||'Please try again.';if(sheet.open){let el=$('error');if(!el){el=document.createElement('p');el.id='error';sheet.append(el)}el.textContent=msg}else toast(msg)}
@@ -402,6 +402,7 @@ async function subscription(on){
  sheet.close();toast('Phone alerts off')
 }
 async function start(){
+ try{sessionStorage.removeItem('opening-crew')}catch{}
  if(DEMO){
  if(INSTALLABLE&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
  await restoreLocal()
